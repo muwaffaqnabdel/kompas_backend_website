@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 import { transcribeAudioWithWhisper, refineFeedbackWithLlama } from '@/lib/groq';
 import { uploadJuriVoiceNote } from '@/lib/supabase';
 import { saveAIFeedback, confirmSendAIFeedback } from '@/lib/data-service';
+import { notifyParticipantFeedbackSent } from '@/lib/push-service';
+import { formatJudgeSpecialtyHeader } from '@/lib/peserta-service';
+import prisma from '@/lib/prisma';
 import { requireJuri } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
@@ -24,6 +27,7 @@ export async function POST(request) {
     let sttError = null;
     let sttModel = null;
     let confirmSend = false;
+    let autoSend = false;
     let manualRefinedText = '';
 
     let uploadedBuffer = null;
@@ -37,6 +41,7 @@ export async function POST(request) {
       judgeCategory = String(formData.get('judgeCategory') || '');
       requestedEventId = formData.get('eventId') ? String(formData.get('eventId')) : null;
       participantId = formData.get('participantId') ? String(formData.get('participantId')) : null;
+      autoSend = String(formData.get('autoSend') || 'true') !== 'false';
 
       const markersRaw = formData.get('abaAbaMarkers');
       if (markersRaw) {
@@ -207,7 +212,8 @@ export async function POST(request) {
       abaAbaNames,
     });
 
-    // Tahap 3: Simpan sebagai DRAFT_AI ke PostgreSQL (ParticipantFeedback)
+    // Tahap 3: Simpan ke PostgreSQL (otomatis SENT jika autoSend aktif setelah juri submit skor)
+    const targetStatus = autoSend ? 'SENT' : 'DRAFT_AI';
     const saved = await saveAIFeedback({
       eventId,
       participantId,
@@ -215,8 +221,37 @@ export async function POST(request) {
       audioStorageUrl,
       rawTranscript,
       refinedText: aiResult.refinedText,
-      status: 'DRAFT_AI',
+      status: targetStatus,
     });
+
+    if (targetStatus === 'SENT') {
+      try {
+        await prisma.participant.updateMany({
+          where: { id: participantId, status: 'SCORED' },
+          data: { status: 'FEEDBACK_GENERATED' },
+        });
+        const [judgeUser, judgeAssign] = await Promise.all([
+          prisma.user.findUnique({ where: { id: juriId }, select: { fullName: true, email: true } }),
+          prisma.userEvent.findFirst({
+            where: { userId: juriId, eventId, role: 'JURI' },
+            select: { judgeSpecialties: true, judgeRole: true },
+          }),
+        ]);
+        const judgeHeader = formatJudgeSpecialtyHeader(
+          judgeAssign?.judgeSpecialties,
+          judgeUser?.fullName || judgeUser?.email || 'Dewan Juri',
+          judgeCategory || judgeAssign?.judgeRole || ''
+        );
+        void notifyParticipantFeedbackSent({
+          participantId,
+          eventId,
+          judgeHeader,
+          hasAudio: Boolean(saved.audioStorageUrl || audioStorageUrl),
+        });
+      } catch (notifyErr) {
+        console.warn('[AUTO SEND FEEDBACK PUSH WARNING]', notifyErr?.message);
+      }
+    }
 
     return NextResponse.json({
       success: true,
@@ -232,7 +267,9 @@ export async function POST(request) {
       aiWarning: aiResult.aiFailed
         ? 'Penyempurnaan AI sedang terkendala, transkrip mentah ditampilkan agar dapat Anda tinjau.'
         : null,
-      status: 'DRAFT_AI',
+      status: targetStatus,
+      autoSent: targetStatus === 'SENT',
+      sentAt: saved.sentAt || null,
     });
   } catch (error) {
     console.error('[API VOICE FEEDBACK ERROR]', error);
