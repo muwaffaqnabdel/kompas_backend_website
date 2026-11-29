@@ -1,12 +1,15 @@
 import { NextResponse } from 'next/server';
 import { executeAtomicDPMove } from '@/lib/data-service';
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 export async function POST(request) {
   try {
     const body = await request.json();
     const { eventId, participantId, toDpIndex, operatorName } = body;
 
-    if (!participantId || !toDpIndex) {
+    if (!participantId || (participantId !== 'SIMULATE_NEXT' && !toDpIndex)) {
       return NextResponse.json(
         { success: false, message: 'participantId dan toDpIndex wajib diisi.' },
         { status: 400 }
@@ -16,7 +19,7 @@ export async function POST(request) {
     const result = await executeAtomicDPMove({
       eventId,
       participantId,
-      toDpIndex: Number(toDpIndex),
+      toDpIndex: toDpIndex ? Number(toDpIndex) : undefined,
       operatorName,
     });
 
@@ -29,6 +32,17 @@ export async function POST(request) {
           targetDp: result.targetDp,
         },
         { status: 409 } // Conflict: Kapasitas penuh (1 tim)
+      );
+    }
+
+    if (!result.success) {
+      return NextResponse.json(
+        {
+          success: false,
+          blocked: false,
+          message: result.message || 'Pemindahan pos DP ditolak oleh server.',
+        },
+        { status: 400 }
       );
     }
 

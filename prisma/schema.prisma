@@ -77,6 +77,8 @@ model Event {
   slug             String             @unique
   description      String?
   bannerUrl        String?
+  juknisUrl        String?
+  juknisName       String?
   timelineJson     String?            // JSON array tahapan lomba [{ id, title, date, description, status }]
   eventDate        DateTime
   location         String?
