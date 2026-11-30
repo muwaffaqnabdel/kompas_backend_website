@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { executeAtomicDPMove } from '@/lib/data-service';
+import { requirePanitiaDP } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -9,6 +10,19 @@ export async function POST(request) {
     const body = await request.json();
     const { eventId, participantId, toDpIndex, operatorName } = body;
 
+    const authCheck = await requirePanitiaDP(request, eventId || null);
+    if (!authCheck.authorized) {
+      return authCheck.response;
+    }
+
+    const targetEventId = authCheck.targetEventId || eventId;
+    if (!targetEventId) {
+      return NextResponse.json(
+        { success: false, message: 'eventId wajib disertakan.' },
+        { status: 400 }
+      );
+    }
+
     if (!participantId || (participantId !== 'SIMULATE_NEXT' && !toDpIndex)) {
       return NextResponse.json(
         { success: false, message: 'participantId dan toDpIndex wajib diisi.' },
@@ -17,10 +31,10 @@ export async function POST(request) {
     }
 
     const result = await executeAtomicDPMove({
-      eventId,
+      eventId: targetEventId,
       participantId,
       toDpIndex: toDpIndex ? Number(toDpIndex) : undefined,
-      operatorName,
+      operatorName: operatorName || authCheck.user?.fullName || 'Petugas Pos DP',
     });
 
     if (result.blocked) {

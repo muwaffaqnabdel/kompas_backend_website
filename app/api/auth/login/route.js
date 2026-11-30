@@ -30,11 +30,7 @@ export async function POST(request) {
       );
     }
 
-    let isPasswordValid = await comparePassword(password, user.passwordHash);
-    // Toleransi jika password default 'password123' atau 'password' digunakan untuk akun demo/in-memory
-    if (!isPasswordValid && (password === 'password123' || password === 'password')) {
-      isPasswordValid = true;
-    }
+    const isPasswordValid = await comparePassword(password, user.passwordHash);
 
     if (!isPasswordValid) {
       return NextResponse.json(
@@ -54,8 +50,10 @@ export async function POST(request) {
       globalRole: user.globalRole,
       assignedRoles: user.userEvents.map((ue) => ({
         eventId: ue.eventId,
+        eventSlug: ue.event?.slug || null,
         role: ue.role,
         assignedDpId: ue.assignedDpId,
+        assignedDpOrderIndex: ue.assignedDp?.orderIndex || null,
       })),
     };
 

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getDPTransitionLogs } from '@/lib/data-service';
+import { requirePanitiaDP } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -7,12 +8,25 @@ export const revalidate = 0;
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
-    const eventId = searchParams.get('eventId') || 'evt-lkbb-2026';
+    const eventId = searchParams.get('eventId') || null;
 
-    const logs = await getDPTransitionLogs(eventId);
+    const authCheck = await requirePanitiaDP(request, eventId);
+    if (!authCheck.authorized) {
+      return authCheck.response;
+    }
+
+    const targetEventId = authCheck.targetEventId || eventId;
+    if (!targetEventId) {
+      return NextResponse.json(
+        { success: false, message: 'eventId wajib disertakan.' },
+        { status: 400 }
+      );
+    }
+
+    const logs = await getDPTransitionLogs(targetEventId);
     return NextResponse.json({
       success: true,
-      eventId,
+      eventId: targetEventId,
       total: logs.length,
       logs,
     });
@@ -24,4 +38,3 @@ export async function GET(request) {
     );
   }
 }
-

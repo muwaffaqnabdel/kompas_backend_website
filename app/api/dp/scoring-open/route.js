@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { setDp4ScoringOpen } from '@/lib/data-service';
+import { requirePanitiaDP } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -9,7 +10,13 @@ export async function POST(request) {
     const body = await request.json();
     const { eventId, participantId, isOpen = true, operatorName } = body;
 
-    if (!eventId) {
+    const authCheck = await requirePanitiaDP(request, eventId || null);
+    if (!authCheck.authorized) {
+      return authCheck.response;
+    }
+
+    const targetEventId = authCheck.targetEventId || eventId;
+    if (!targetEventId) {
       return NextResponse.json(
         { success: false, message: 'eventId wajib disertakan.' },
         { status: 400 }
@@ -17,10 +24,10 @@ export async function POST(request) {
     }
 
     const result = await setDp4ScoringOpen({
-      eventId,
+      eventId: targetEventId,
       participantId: participantId || null,
       isOpen: Boolean(isOpen),
-      operatorName: operatorName || 'Petugas DP 04',
+      operatorName: operatorName || authCheck.user?.fullName || 'Petugas DP 04',
     });
 
     if (!result.success) {
@@ -40,4 +47,3 @@ export async function POST(request) {
     );
   }
 }
-
