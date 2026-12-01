@@ -1,13 +1,32 @@
 import { NextResponse } from 'next/server';
+import prisma from '@/lib/prisma';
 import { getEventsList, createNewEvent } from '@/lib/data-service';
 import { requireSuperAdmin } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
+let statsCache = { data: null, expiresAt: 0 };
+
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
+
+    // Fast path khusus stats beranda (< 10ms cached / 1 lightweight count query)
+    if (searchParams.get('stats') === '1') {
+      const now = Date.now();
+      if (statsCache.data && statsCache.expiresAt > now) {
+        return NextResponse.json({ success: true, stats: statsCache.data });
+      }
+      const [activeEventsCount, totalTeams] = await Promise.all([
+        prisma.event.count({ where: { status: { not: 'ARCHIVED' } } }),
+        prisma.participant.count(),
+      ]);
+      const stats = { totalTeams, activeEventsCount };
+      statsCache = { data: stats, expiresAt: now + 10_000 };
+      return NextResponse.json({ success: true, stats });
+    }
+
     const status = searchParams.get('status');
     const search = searchParams.get('q');
 
