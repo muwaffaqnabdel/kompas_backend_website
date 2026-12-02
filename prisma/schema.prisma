@@ -354,3 +354,17 @@ model PushSubscription {
 
   @@index([userId])
 }
+
+model OrganizerInquiry {
+  id             String   @id @default(uuid())
+  referenceCode  String   @unique
+  name           String
+  email          String
+  phone          String
+  organization   String
+  targetDate     String?
+  estimatedTeams String?
+  message        String?
+  status         String   @default("NEW")
+  createdAt      DateTime @default(now())
+}
