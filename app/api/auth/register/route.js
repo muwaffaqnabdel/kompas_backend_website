@@ -22,6 +22,10 @@ export async function POST(request) {
     }
 
     const normalizedEmail = email.toLowerCase().trim();
+    const cleanFullName = fullName.trim();
+    const cleanPhone = phone ? phone.trim() : null;
+    const cleanSchoolName = String(schoolName || '').trim();
+    const cleanTeamName = String(teamName || '').trim();
 
     // Cek apakah email sudah terdaftar
     const existingUser = await prisma.user.findUnique({
@@ -37,18 +41,35 @@ export async function POST(request) {
 
     const passwordHash = await hashPassword(password);
 
-    const newUser = await prisma.user.create({
-      data: {
-        email: normalizedEmail,
-        passwordHash,
-        fullName: fullName.trim(),
-        phone: phone ? phone.trim() : null,
-        globalRole: 'USER',
-        isActive: true,
-      },
-      include: {
-        userEvents: true,
-      },
+    const newUser = await prisma.$transaction(async (tx) => {
+      const createdUser = await tx.user.create({
+        data: {
+          email: normalizedEmail,
+          passwordHash,
+          fullName: cleanFullName,
+          phone: cleanPhone,
+          globalRole: 'USER',
+          isActive: true,
+        },
+        include: {
+          userEvents: true,
+        },
+      });
+
+      if (cleanSchoolName) {
+        await tx.contingentProfile.create({
+          data: {
+            userId: createdUser.id,
+            schoolName: cleanSchoolName,
+            defaultTeamName: cleanTeamName || null,
+            category: 'SMA/SMK/MA',
+            coachName: cleanFullName,
+            officialPhone: cleanPhone,
+          },
+        });
+      }
+
+      return createdUser;
     });
 
     // Buat token session

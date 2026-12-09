@@ -66,6 +66,8 @@ export async function POST(request) {
       message: result.message,
       participant: result.participant,
       targetDp: result.targetDp,
+      completedAt: result.completedAt || null,
+      performanceDurationSec: result.performanceDurationSec ?? null,
     });
   } catch (error) {
     console.error('[API ATOMIC DP MOVE ERROR]', error);

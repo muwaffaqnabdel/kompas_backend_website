@@ -270,6 +270,7 @@ export async function POST(request) {
       status: targetStatus,
       autoSent: targetStatus === 'SENT',
       sentAt: saved.sentAt || null,
+      audioExpiresAt: saved.audioExpiresAt || null,
     });
   } catch (error) {
     console.error('[API VOICE FEEDBACK ERROR]', error);

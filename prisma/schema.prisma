@@ -77,10 +77,12 @@ model Event {
   slug             String             @unique
   description      String?
   bannerUrl        String?
-  juknisUrl        String?
-  juknisName       String?
-  timelineJson     String?            // JSON array tahapan lomba [{ id, title, date, description, status }]
-  eventDate        DateTime
+  juknisUrl            String?
+  juknisName           String?
+  timelineJson         String?            // JSON array tahapan lomba [{ id, title, date, description, status }]
+  maxQuota             Int?               // Batas maksimal tim pendaftar (null = tanpa batas)
+  registrationDeadline DateTime?          // Batas akhir tanggal pendaftaran (berlaku s/d 23:59 WIB)
+  eventDate            DateTime
   location         String?
   status           EventStatus        @default(DRAFT_SETUP)
   dpFlowLocked     Boolean            @default(false)
@@ -287,6 +289,8 @@ model ParticipantFeedback {
   participantId   String
   judgeId         String
   audioStorageUrl String?
+  audioExpiresAt  DateTime?
+  audioDeletedAt  DateTime?
   rawTranscript   String?
   refinedText     String?
   status          String      @default("DRAFT_AI") // DRAFT_AI, APPROVED, COUNTDOWN, SENT
@@ -295,6 +299,8 @@ model ParticipantFeedback {
 
   participant     Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
   judge           User        @relation(fields: [judgeId], references: [id], onDelete: Cascade)
+
+  @@index([status, audioExpiresAt])
 }
 
 model TechnicalMeeting {
