@@ -37,7 +37,7 @@ export async function PATCH(request, { params }) {
     console.error('[API PATCH JUDGE ERROR]', error);
     return NextResponse.json(
       { success: false, message: error.message || 'Gagal memperbarui data Dewan Juri.', error: error.message },
-      { status: 500 }
+      { status: error.status || 500 }
     );
   }
 }

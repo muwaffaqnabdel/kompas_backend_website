@@ -66,8 +66,8 @@ export async function POST(request) {
   } catch (error) {
     console.error('[API POST DP STAFF ERROR]', error);
     return NextResponse.json(
-      { success: false, message: 'Gagal menambahkan petugas Pos DP.', error: error.message },
-      { status: 500 }
+      { success: false, message: error.message || 'Gagal menambahkan petugas Pos DP.', error: error.message },
+      { status: error.status || 500 }
     );
   }
 }

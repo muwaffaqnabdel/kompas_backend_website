@@ -78,8 +78,8 @@ export async function POST(request) {
   } catch (error) {
     console.error('[API POST PANITIA JUDGES ERROR]', error);
     return NextResponse.json(
-      { success: false, message: 'Gagal mendaftarkan Dewan Juri.', error: error.message },
-      { status: 500 }
+      { success: false, message: error.message || 'Gagal mendaftarkan Dewan Juri.', error: error.message },
+      { status: error.status || 500 }
     );
   }
 }

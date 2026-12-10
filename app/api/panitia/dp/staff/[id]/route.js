@@ -26,7 +26,7 @@ export async function PATCH(request, { params }) {
     console.error('[API PATCH DP STAFF ERROR]', error);
     return NextResponse.json(
       { success: false, message: error.message || 'Gagal memperbarui data petugas.', error: error.message },
-      { status: 500 }
+      { status: error.status || 500 }
     );
   }
 }
