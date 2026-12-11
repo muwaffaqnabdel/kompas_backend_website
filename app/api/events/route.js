@@ -43,10 +43,17 @@ export async function GET(request) {
       );
     }
 
-    return NextResponse.json({
-      success: true,
-      events,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        events,
+      },
+      {
+        headers: {
+          'Cache-Control': 'no-store, no-cache, must-revalidate',
+        },
+      }
+    );
   } catch (error) {
     console.error('[API GET EVENTS ERROR]', error);
     return NextResponse.json(

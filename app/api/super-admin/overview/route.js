@@ -14,10 +14,17 @@ export async function GET(request) {
 
   try {
     const data = await getSuperAdminOverviewData();
-    return NextResponse.json({
-      success: true,
-      ...data,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        ...data,
+      },
+      {
+        headers: {
+          'Cache-Control': 'no-store, no-cache, must-revalidate',
+        },
+      }
+    );
   } catch (error) {
     console.error('[API SUPER ADMIN OVERVIEW ERROR]', error);
     return NextResponse.json(
