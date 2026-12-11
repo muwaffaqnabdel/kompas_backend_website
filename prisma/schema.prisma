@@ -85,10 +85,11 @@ model Event {
   eventDate            DateTime
   location         String?
   status           EventStatus        @default(DRAFT_SETUP)
-  dpFlowLocked     Boolean            @default(false)
-  scoringLocked    Boolean            @default(false)
-  resultsPublished Boolean            @default(false)
-  createdAt        DateTime           @default(now())
+  dpFlowLocked      Boolean            @default(false)
+  scoringLocked     Boolean            @default(false)
+  resultsPublished  Boolean            @default(false)
+  penaltyConfigJson String?            // Pengaturan aturan penalti waktu & daftar pelanggaran per event
+  createdAt         DateTime           @default(now())
   updatedAt        DateTime           @updatedAt
 
   userEvents       UserEvent[]
@@ -148,6 +149,8 @@ model Participant {
   status             RegStatus             @default(DRAFT)
   revisionNotes      String?
   totalScore         Float?
+  penaltyPoints      Float                 @default(0)
+  penaltyJson        String?               // Rincian penalti waktu & penalti non-waktu tim
   createdAt          DateTime              @default(now())
   updatedAt          DateTime              @updatedAt
 

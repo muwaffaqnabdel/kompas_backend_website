@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
 import { requirePeserta } from '@/lib/auth';
-import { getOrInitContingentProfile, upsertContingentProfile } from '@/lib/peserta-service';
+import {
+  getOrInitContingentProfile,
+  upsertContingentProfile,
+  saveContingentProfileBatch,
+} from '@/lib/peserta-service';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -26,6 +30,45 @@ export async function PUT(request) {
   if (!auth.authorized) return auth.response;
 
   try {
+    const contentType = request.headers.get('content-type') || '';
+
+    if (contentType.includes('multipart/form-data')) {
+      const formData = await request.formData();
+      const profileRaw = formData.get('profile');
+      const membersRaw = formData.get('members');
+      const deletedRaw = formData.get('deletedIds');
+
+      const profilePayload = profileRaw ? JSON.parse(String(profileRaw)) : {};
+      const membersPayload = membersRaw ? JSON.parse(String(membersRaw)) : [];
+      const deletedIds = deletedRaw ? JSON.parse(String(deletedRaw)) : [];
+
+      const photoFilesMap = new Map();
+      for (const [key, val] of formData.entries()) {
+        if (key.startsWith('photo_') && val && typeof val.arrayBuffer === 'function' && val.size > 0) {
+          if (val.size > 3 * 1024 * 1024) {
+            return NextResponse.json(
+              { success: false, message: 'Salah satu pas foto melebihi batas maksimal 3 MB.' },
+              { status: 413 }
+            );
+          }
+          photoFilesMap.set(key.slice('photo_'.length), val);
+        }
+      }
+
+      const data = await saveContingentProfileBatch(auth.user.userId, {
+        profilePayload,
+        membersPayload,
+        deletedIds,
+        photoFilesMap,
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: 'Profil Kontingen dan seluruh anggota berhasil disimpan sekaligus.',
+        ...data,
+      });
+    }
+
     const body = await request.json();
     const data = await upsertContingentProfile(auth.user.userId, body);
     return NextResponse.json({
