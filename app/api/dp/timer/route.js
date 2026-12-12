@@ -8,7 +8,7 @@ export const revalidate = 0;
 export async function POST(request) {
   try {
     const body = await request.json();
-    const { eventId, participantId, action = 'START', operatorName, clientTimestamp } = body;
+    const { eventId, participantId, dpIndex, dpId, action = 'START', operatorName, clientTimestamp } = body;
 
     const authCheck = await requirePanitiaDP(request, eventId || null);
     if (!authCheck.authorized) {
@@ -26,6 +26,8 @@ export async function POST(request) {
     const result = await controlDp4Timer({
       eventId: targetEventId,
       participantId: participantId || null,
+      dpIndex: dpIndex !== undefined && dpIndex !== null ? Number(dpIndex) : null,
+      dpId: dpId || null,
       action,
       clientTimestamp: clientTimestamp || null,
       operatorName: operatorName || authCheck.user?.fullName || 'Petugas DP 04',
